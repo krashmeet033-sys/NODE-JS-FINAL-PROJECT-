@@ -16,6 +16,7 @@ connectDB();
 // CORS configuration: Restricted to configured frontend origin in production & local dev
 const allowedOrigins = [
   process.env.FRONTEND_URL,
+  "https://frontend-three-bice-96.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000"
 ].filter(Boolean);
