@@ -7,8 +7,9 @@ const authorize = (...allowedRoles) => {
     }
 
     if (!allowedRoles.includes(req.user.role)) {
+      const roleStr = allowedRoles.map(r => r.charAt(0).toUpperCase() + r.slice(1)).join(" or ");
       return res.status(403).json({
-        message: "Access denied. Organizer role required."
+        message: `Access denied. ${roleStr} role required.`
       });
     }
 
