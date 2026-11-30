@@ -8,6 +8,8 @@ const authRoutes = require("./routes/authRoutes");
 const eventRoutes = require("./routes/eventRoutes");
 const teamRoutes = require("./routes/teamRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const submissionRoutes = require("./routes/submissionRoutes");
+const judgingRoutes = require("./routes/judgingRoutes");
 const errorMiddleware = require("./middleware/errorMiddleware");
 
 const app = express();
@@ -44,6 +46,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/submissions", submissionRoutes);
+app.use("/api/judging", judgingRoutes);
 
 app.get("/", (req, res) => {
   res.json({
