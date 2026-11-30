@@ -17,27 +17,27 @@ const demoUsers = [
     email: "organizer@example.com",
     password: "OrganizerTest2026!",
     role: "organizer"
+  },
+  {
+    name: "System Admin",
+    email: "admin@example.com",
+    password: "AdminTest2026!",
+    role: "admin"
   }
 ];
 
 const demoEvents = [
   {
-    title: "Algorithmic Titans 2026",
-    description: "Compete against elite collegiate coders in multi-tier dynamic programming, graph algorithms, and advanced system design challenges. Cash pool and sponsor interviews await top finishers.",
-    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+    name: "National CodeSprint Hackathon 2026",
     maxTeamSize: 4
   },
   {
-    title: "NextGen AI & Cloud Hackathon",
-    description: "Build cutting-edge full-stack AI applications integrating LLMs, real-time streaming, and cloud-native infrastructure over 48 hours of intense collaborative development.",
-    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days from now
-    maxTeamSize: 3
+    name: "Algorithmic Mastery Cup",
+    maxTeamSize: 2
   },
   {
-    title: "CodeArena Cyber Clash",
-    description: "Speed-coding tournament featuring binary exploitation, reverse engineering, web security, and high-performance algorithms under strict countdown timers.",
-    date: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000), // 21 days from now
-    maxTeamSize: 2
+    name: "Cloud & AI Collegiate Championship",
+    maxTeamSize: 3
   }
 ];
 
@@ -81,10 +81,11 @@ async function seed() {
         console.log("No events found. Seeding initial demo events...");
         for (const evt of demoEvents) {
           await Event.create({
-            ...evt,
-            createdBy: organizerUser._id
+            name: evt.name,
+            maxTeamSize: evt.maxTeamSize,
+            organizer: organizerUser._id
           });
-          console.log(`Created demo event: "${evt.title}" (Max Team Size: ${evt.maxTeamSize})`);
+          console.log(`Created demo event: "${evt.name}" (Max Team Size: ${evt.maxTeamSize})`);
         }
       } else {
         console.log(`Existing events found: ${existingEventsCount}. Skipping event overwrite.`);
