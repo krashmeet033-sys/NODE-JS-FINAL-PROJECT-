@@ -263,8 +263,85 @@ const getTeamsByEvent = async (req, res) => {
 };
 
 
+// STUDENT / AUTHENTICATED USER — VIEW AVAILABLE TEAMS FOR AN EVENT (SAFE SUMMARY)
+const getAvailableTeamsByEvent = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(eventId)) {
+      return res.status(400).json({
+        message: "Invalid event ID"
+      });
+    }
+
+    const event = await Event.findById(eventId);
+
+    if (!event) {
+      return res.status(404).json({
+        message: "Event not found"
+      });
+    }
+
+    const teams = await Team.find({ event: eventId })
+      .populate("createdBy", "name")
+      .sort({ createdAt: -1 });
+
+    const safeTeams = await Promise.all(
+      teams.map(async (team) => {
+        const memberCount = await Participant.countDocuments({
+          team: team._id
+        });
+
+        const availableCapacity = Math.max(0, event.maxTeamSize - memberCount);
+
+        return {
+          id: team._id,
+          _id: team._id,
+          name: team.name,
+          creatorName: team.createdBy ? team.createdBy.name : "Unknown",
+          memberCount,
+          maxTeamSize: event.maxTeamSize,
+          availableCapacity,
+          isFull: memberCount >= event.maxTeamSize,
+          createdAt: team.createdAt
+        };
+      })
+    );
+
+    let userTeamId = null;
+    if (req.user) {
+      const userParticipant = await Participant.findOne({
+        event: eventId,
+        student: req.user._id
+      });
+      if (userParticipant) {
+        userTeamId = userParticipant.team;
+      }
+    }
+
+    return res.status(200).json({
+      event: {
+        id: event._id,
+        name: event.name,
+        maxTeamSize: event.maxTeamSize
+      },
+      count: safeTeams.length,
+      userTeamId,
+      teams: safeTeams
+    });
+  } catch (error) {
+    console.error("Get available teams error:", error.message);
+
+    return res.status(500).json({
+      message: "Failed to fetch available teams",
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   createTeam,
   joinTeam,
-  getTeamsByEvent
+  getTeamsByEvent,
+  getAvailableTeamsByEvent
 };
