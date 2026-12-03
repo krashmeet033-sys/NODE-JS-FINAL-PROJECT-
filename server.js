@@ -76,10 +76,21 @@ const handleHealthCheck = async (req, res) => {
   }
 
   const dbStatus = connectDB.getDatabaseStatus();
+  let message = "Coding Contest and Hackathon Management System API is running";
+  if (!dbConnected) {
+    if (dbStatus.diagnosis === "AUTHENTICATION_FAILED") {
+      message = "Database authentication failed. Please verify the MongoDB Atlas database username and password in MONGO_URI.";
+    } else if (dbStatus.diagnosis === "TLS_HANDSHAKE_FAILED") {
+      message = "Database TLS handshake failed. Please verify Node/OpenSSL TLS compatibility with MongoDB Atlas.";
+    } else if (dbStatus.diagnosis === "DNS_RESOLUTION_FAILED") {
+      message = "Database DNS/SRV resolution failed. Please verify the MongoDB Atlas cluster hostname.";
+    } else {
+      message = "Database connection unavailable. Please verify MongoDB Atlas connection.";
+    }
+  }
+
   const payload = {
-    message: dbConnected
-      ? "Coding Contest and Hackathon Management System API is running"
-      : "Database connection unavailable. Please verify MongoDB Atlas connection.",
+    message,
     status: dbConnected ? "healthy" : "degraded",
     database: dbStatus,
     emailServiceConfigured: isEmailConfigured(),
