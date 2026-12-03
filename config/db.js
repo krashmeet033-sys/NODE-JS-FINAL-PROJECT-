@@ -341,6 +341,9 @@ const getDatabaseStatus = () => {
       nodeVersion: process.version,
       opensslVersion: process.versions.openssl,
       vercelRegion: process.env.VERCEL_REGION || null,
+      opensslConf: process.env.OPENSSL_CONF || null,
+      tlsMinVersion: tls.DEFAULT_MIN_VERSION,
+      tlsMaxVersion: tls.DEFAULT_MAX_VERSION,
     },
     ...(readyState !== 1 && cache.lastErrorDetails ? { diagnostics: cache.lastErrorDetails } : {}),
   };
