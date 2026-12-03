@@ -189,17 +189,44 @@ const runNetworkStageProbe = async (uri) => {
       });
     });
 
-  const [tlsDefault, tls12Only, tlsClassicCurve] = await Promise.all([
+  const [tlsDefault, tls12Only, tlsClassicCurve, tlsControlCloud] = await Promise.all([
     runTlsVariant(),
     runTlsVariant({ minVersion: "TLSv1.2", maxVersion: "TLSv1.2" }),
     runTlsVariant({ ecdhCurve: "X25519:prime256v1:secp384r1" }),
+    new Promise((resolve) => {
+      const sock = tls.connect(
+        { host: "cloud.mongodb.com", port: 443, servername: "cloud.mongodb.com", timeout: 3000 },
+        () => {
+          const info = { ok: true, protocol: sock.getProtocol(), cipher: sock.getCipher()?.name || null };
+          sock.end();
+          resolve(info);
+        }
+      );
+      sock.on("error", (err) => resolve({ ok: false, code: err.code, message: sanitizeMessage(err.message) }));
+      sock.on("timeout", () => {
+        sock.destroy();
+        resolve({ ok: false, code: "ETIMEDOUT" });
+      });
+    }),
   ]);
+
+  let opensslConfSnippet = null;
+  try {
+    const fs = require("fs");
+    if (process.env.OPENSSL_CONF && fs.existsSync(process.env.OPENSSL_CONF)) {
+      opensslConfSnippet = fs.readFileSync(process.env.OPENSSL_CONF, "utf8").slice(0, 600);
+    }
+  } catch {
+    opensslConfSnippet = null;
+  }
 
   probe.tls = tlsDefault;
   probe.tlsVariants = {
     default: tlsDefault,
     tls12Only,
     classicCurve: tlsClassicCurve,
+    controlCloudMongodb443: tlsControlCloud,
+    opensslConfSnippet,
   };
 
   return probe;
