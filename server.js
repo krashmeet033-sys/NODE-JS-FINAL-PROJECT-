@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
+const { isEmailConfigured } = require("./utils/emailService");
 const authRoutes = require("./routes/authRoutes");
 const eventRoutes = require("./routes/eventRoutes");
 const teamRoutes = require("./routes/teamRoutes");
@@ -13,51 +14,97 @@ const errorMiddleware = require("./middleware/errorMiddleware");
 
 const app = express();
 
+// Trust Vercel / reverse proxy headers for accurate IP rate limiting
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+// Basic security headers
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+  next();
+});
+
 // Helper to normalize origin strings by trimming and stripping trailing slashes
 const normalizeOrigin = (url) => (url ? String(url).trim().replace(/\/+$/, "") : "");
 
-// CORS configuration: Allow configured FRONTEND_URL, production deployed domain, and local dev
+// Allow single URL or comma-separated FRONTEND_URL values plus known Vercel & dev origins
+const envOrigins = process.env.FRONTEND_URL
+  ? process.env.FRONTEND_URL.split(",").map((u) => u.trim())
+  : [];
+
 const rawAllowedOrigins = [
-  process.env.FRONTEND_URL,
+  ...envOrigins,
   "https://coding-contest-hackathon-frontend.vercel.app",
   "https://frontend-three-bice-96.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
   "http://127.0.0.1:5173",
-  "http://127.0.0.1:3000"
+  "http://127.0.0.1:3000",
 ];
 
-const allowedOrigins = rawAllowedOrigins.map(normalizeOrigin).filter(Boolean);
+const allowedOrigins = Array.from(new Set(rawAllowedOrigins.map(normalizeOrigin).filter(Boolean)));
 
 app.use(
   cors({
     origin: function (origin, callback) {
-      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server health checks)
       if (!origin) return callback(null, true);
       const normalizedReqOrigin = normalizeOrigin(origin);
       if (allowedOrigins.includes(normalizedReqOrigin)) {
-        callback(null, true);
-      } else {
-        callback(new Error(`Not allowed by CORS: ${origin}`));
+        return callback(null, true);
       }
+      return callback(new Error(`Not allowed by CORS: ${normalizedReqOrigin}`));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
-// Serverless DB connection middleware: ensures MongoDB connection is ready before route handling
-app.use(async (req, res, next) => {
+// Health check endpoints (always respond with diagnostic readiness without leaking secrets)
+const handleHealthCheck = async (req, res) => {
+  let dbConnected = false;
   try {
     await connectDB();
-    next();
+    dbConnected = true;
   } catch (err) {
-    console.error("Database connection middleware error:", err.message);
+    dbConnected = false;
+  }
+
+  const dbStatus = connectDB.getDatabaseStatus();
+  const payload = {
+    message: dbConnected
+      ? "Coding Contest and Hackathon Management System API is running"
+      : "Database connection unavailable. Please verify MongoDB Atlas connection.",
+    status: dbConnected ? "healthy" : "degraded",
+    database: dbStatus,
+    emailServiceConfigured: isEmailConfigured(),
+    timestamp: new Date().toISOString(),
+  };
+
+  return res.status(dbConnected ? 200 : 503).json(payload);
+};
+
+app.get("/", handleHealthCheck);
+app.get("/api/health", handleHealthCheck);
+
+// Serverless DB readiness middleware for all database-backed API routes
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDB();
+    return next();
+  } catch (err) {
+    const dbStatus = connectDB.getDatabaseStatus();
+    console.error("[Middleware] Database unavailable:", dbStatus.diagnosis);
     return res.status(503).json({
-      message: "Database connection unavailable. Please verify MongoDB Atlas connection."
+      success: false,
+      message: "Database connection unavailable. Please verify MongoDB Atlas connection.",
+      code: "DB_UNAVAILABLE",
+      diagnosis: dbStatus.diagnosis,
     });
   }
 });
@@ -70,25 +117,23 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/submissions", submissionRoutes);
 app.use("/api/judging", judgingRoutes);
 
-// Health check route
-app.get("/", (req, res) => {
-  res.status(200).json({
-    message: "Coding Contest and Hackathon Management System API is running",
-    status: "healthy",
-    timestamp: new Date().toISOString()
+// Catch-all 404 for unknown API routes
+app.use((req, res) => {
+  return res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
   });
 });
 
-// Error-handling middleware must come after the routes
+// Centralized error handler
 app.use(errorMiddleware);
 
-// Only listen directly when not running in a serverless environment (e.g. local dev, Render, VPS)
+// Only listen directly when not running on Vercel Serverless or during tests
 const PORT = process.env.PORT || 5000;
-if (!process.env.VERCEL) {
+if (!process.env.VERCEL && require.main === module) {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
 }
 
-// Export Express app for Vercel Serverless Function runtime
 module.exports = app;

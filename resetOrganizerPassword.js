@@ -17,7 +17,7 @@ async function resetOrganizerPassword() {
     const user = await User.findOneAndUpdate(
       { email, role: "organizer" },
       { password: hashedPassword },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!user) {
@@ -27,7 +27,6 @@ async function resetOrganizerPassword() {
 
     console.log("Organizer password reset successfully.");
     console.log("Email:", email);
-    console.log("New password:", newPassword);
   } catch (error) {
     console.error("Password reset failed:", error.message);
   } finally {
