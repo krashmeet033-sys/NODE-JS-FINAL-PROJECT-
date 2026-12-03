@@ -166,27 +166,41 @@ const runNetworkStageProbe = async (uri) => {
     return probe;
   }
 
-  // Raw TLS check
-  probe.tls = await new Promise((resolve) => {
-    const sock = tls.connect(
-      { host: targetHost, port: targetPort, servername: targetHost, timeout: 3000 },
-      () => {
-        const info = {
-          ok: true,
-          protocol: sock.getProtocol(),
-          cipher: sock.getCipher()?.name || null,
-          authorized: sock.authorized,
-        };
-        sock.end();
-        resolve(info);
-      }
-    );
-    sock.on("error", (err) => resolve({ ok: false, code: err.code, message: sanitizeMessage(err.message) }));
-    sock.on("timeout", () => {
-      sock.destroy();
-      resolve({ ok: false, code: "ETIMEDOUT", message: "TLS handshake timed out after 3000ms" });
+  // Raw TLS check across multiple TLS profiles to distinguish OpenSSL TLS parameter issues vs IP blocking
+  const runTlsVariant = (extraOpts = {}) =>
+    new Promise((resolve) => {
+      const sock = tls.connect(
+        { host: targetHost, port: targetPort, servername: targetHost, timeout: 3000, ...extraOpts },
+        () => {
+          const info = {
+            ok: true,
+            protocol: sock.getProtocol(),
+            cipher: sock.getCipher()?.name || null,
+            authorized: sock.authorized,
+          };
+          sock.end();
+          resolve(info);
+        }
+      );
+      sock.on("error", (err) => resolve({ ok: false, code: err.code, message: sanitizeMessage(err.message) }));
+      sock.on("timeout", () => {
+        sock.destroy();
+        resolve({ ok: false, code: "ETIMEDOUT", message: "TLS handshake timed out after 3000ms" });
+      });
     });
-  });
+
+  const [tlsDefault, tls12Only, tlsClassicCurve] = await Promise.all([
+    runTlsVariant(),
+    runTlsVariant({ minVersion: "TLSv1.2", maxVersion: "TLSv1.2" }),
+    runTlsVariant({ ecdhCurve: "X25519:prime256v1:secp384r1" }),
+  ]);
+
+  probe.tls = tlsDefault;
+  probe.tlsVariants = {
+    default: tlsDefault,
+    tls12Only,
+    classicCurve: tlsClassicCurve,
+  };
 
   return probe;
 };
