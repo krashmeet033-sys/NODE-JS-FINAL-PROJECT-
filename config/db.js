@@ -35,12 +35,14 @@ const extractSafeUriMetadata = (uri) => {
       };
     }
     const [, protocol, , password, host, dbName, queryString] = match;
+    const explicitDb = dbName && dbName.trim() ? dbName.trim() : null;
     return {
       present: true,
       validFormat: true,
       protocol,
       host,
-      databaseName: dbName || "(default)",
+      databaseName: explicitDb || "(default)",
+      targetDatabase: explicitDb || process.env.MONGO_DB_NAME || "hackathonDB",
       hasQueryOptions: Boolean(queryString),
       passwordHasUnencodedReservedChars: /[@:/?#\[\]]/.test(password),
     };
@@ -324,6 +326,11 @@ const getDatabaseStatus = () => {
     connected: readyState === 1,
     state: stateLabels[readyState] || "unknown",
     hasMongoUri: Boolean(process.env.MONGO_URI),
+    targetDatabase:
+      (readyState === 1 && mongoose.connection.name) ||
+      cache.lastErrorDetails?.uriMetadata?.targetDatabase ||
+      process.env.MONGO_DB_NAME ||
+      "hackathonDB",
     diagnosis: readyState === 1 ? "CONNECTED" : cache.lastDiagnosis || "NOT_INITIALIZED",
     lastAttemptAt: cache.lastAttemptAt,
     runtime: {
