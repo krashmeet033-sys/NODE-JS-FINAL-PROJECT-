@@ -76,7 +76,11 @@ test.after(async () => {
   await mongoose.disconnect();
 });
 
-test("1. Health check reports healthy DB connection without leaking secrets", async () => {
+test("1. Health and liveness checks report accurate DB status without leaking secrets", async () => {
+  const liveRes = await api("/api/live");
+  assert.equal(liveRes.status, 200);
+  assert.equal(liveRes.data.status, "alive");
+
   const res = await api("/api/health");
   assert.equal(res.status, 200);
   assert.equal(res.data.status, "healthy");

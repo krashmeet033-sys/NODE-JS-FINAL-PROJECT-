@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install
-    startCommand: node server.js
-    healthCheckPath: /api/health
+    startCommand: npm start
+    healthCheckPath: /api/live
     envVars:
       - key: NODE_ENV
         value: production

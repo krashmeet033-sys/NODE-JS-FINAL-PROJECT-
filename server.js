@@ -109,6 +109,16 @@ const handleHealthCheck = async (req, res) => {
   return res.status(dbConnected ? 200 : 503).json(payload);
 };
 
+// Liveness probe for PaaS boot checks (Render / load balancers); does not imply DB readiness
+app.get("/api/live", (req, res) => {
+  return res.status(200).json({
+    status: "alive",
+    service: "codearena-backend",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Readiness & DB health check endpoints (always reflect true MongoDB connection state)
 app.get("/", handleHealthCheck);
 app.get("/api/health", handleHealthCheck);
 

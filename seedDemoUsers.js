@@ -45,21 +45,27 @@ async function seed() {
   try {
     await connectDB();
 
-    console.log("--- Seeding Demo Users ---");
+    const resetExistingPasswords = process.argv.includes("--reset-demo-passwords");
+
+    console.log("--- Seeding Demo Users (Non-Destructive) ---");
     let organizerUser = null;
 
     for (const demo of demoUsers) {
       const email = demo.email.toLowerCase().trim();
-      const hashedPassword = await bcrypt.hash(demo.password, 10);
 
       let user = await User.findOne({ email });
       if (user) {
-        user.name = demo.name;
-        user.password = hashedPassword;
-        user.role = demo.role;
-        await user.save();
-        console.log(`Updated existing user: [${demo.role.toUpperCase()}] ${email} (${demo.name})`);
+        if (resetExistingPasswords) {
+          user.name = demo.name;
+          user.password = await bcrypt.hash(demo.password, 10);
+          user.role = demo.role;
+          await user.save();
+          console.log(`Updated existing user credentials (--reset-demo-passwords): [${demo.role.toUpperCase()}] ${email}`);
+        } else {
+          console.log(`Preserved existing user: [${user.role.toUpperCase()}] ${email} (${user.name})`);
+        }
       } else {
+        const hashedPassword = await bcrypt.hash(demo.password, 10);
         user = await User.create({
           name: demo.name,
           email,
@@ -69,7 +75,7 @@ async function seed() {
         console.log(`Created new user: [${demo.role.toUpperCase()}] ${email} (${demo.name})`);
       }
 
-      if (demo.role === "organizer") {
+      if (user.role === "organizer" || demo.role === "organizer") {
         organizerUser = user;
       }
     }
