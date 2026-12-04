@@ -1,17 +1,31 @@
 services:
   - type: web
     name: coding-contest-backend
-    env: node
+    runtime: node
     plan: free
     buildCommand: npm install
     startCommand: node server.js
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: PORT
         value: 5000
       - key: MONGO_URI
         sync: false
+      - key: MONGO_DB_NAME
+        value: hackathonDB
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
+        value: https://coding-contest-hackathon-frontend.vercel.app
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
         sync: false

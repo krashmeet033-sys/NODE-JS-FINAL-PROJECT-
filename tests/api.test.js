@@ -85,7 +85,7 @@ test("1. Health check reports healthy DB connection without leaking secrets", as
   assert.equal(JSON.stringify(res.data).includes(process.env.JWT_SECRET), false);
 });
 
-test("2. CORS allows deployed frontend origin and blocks unknown origins", async () => {
+test("2. CORS allows deployed frontend origins (apex & Vercel deployment URLs) and blocks unknown origins", async () => {
   const allowedRes = await api("/api/events", {
     headers: { Origin: "https://coding-contest-hackathon-frontend.vercel.app" },
   });
@@ -93,6 +93,15 @@ test("2. CORS allows deployed frontend origin and blocks unknown origins", async
   assert.equal(
     allowedRes.headers.get("access-control-allow-origin"),
     "https://coding-contest-hackathon-frontend.vercel.app"
+  );
+
+  const previewRes = await api("/api/events", {
+    headers: { Origin: "https://coding-contest-hackathon-frontend-w66abgq4r.vercel.app" },
+  });
+  assert.equal(previewRes.status, 200);
+  assert.equal(
+    previewRes.headers.get("access-control-allow-origin"),
+    "https://coding-contest-hackathon-frontend-w66abgq4r.vercel.app"
   );
 
   const blockedRes = await api("/api/events", {

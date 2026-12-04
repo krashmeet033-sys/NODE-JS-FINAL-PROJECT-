@@ -46,16 +46,25 @@ const rawAllowedOrigins = [
 ];
 
 const allowedOrigins = Array.from(new Set(rawAllowedOrigins.map(normalizeOrigin).filter(Boolean)));
+const allowedOriginPatterns = [
+  /^https:\/\/coding-contest-hackathon-frontend(?:-[a-z0-9-]+)*\.vercel\.app$/i,
+];
+
+const isOriginAllowed = (origin) => {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  if (allowedOrigins.includes(normalized)) return true;
+  return allowedOriginPatterns.some((pattern) => pattern.test(normalized));
+};
 
 app.use(
   cors({
     origin: function (origin, callback) {
       if (!origin) return callback(null, true);
-      const normalizedReqOrigin = normalizeOrigin(origin);
-      if (allowedOrigins.includes(normalizedReqOrigin)) {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
-      return callback(new Error(`Not allowed by CORS: ${normalizedReqOrigin}`));
+      return callback(new Error(`Not allowed by CORS: ${normalizeOrigin(origin)}`));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],

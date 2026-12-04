@@ -228,6 +228,8 @@ const connectDB = async () => {
   const safeTarget = `${safeMeta.protocol || "mongodb"}://${safeMeta.host || "configured"}`;
   cache.lastAttemptAt = new Date().toISOString();
 
+  const hasExplicitDbInUri = /^mongodb(?:\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
+
   const opts = {
     bufferCommands: false,
     serverSelectionTimeoutMS: isTest ? 4000 : 8000,
@@ -235,6 +237,7 @@ const connectDB = async () => {
     socketTimeoutMS: 20000,
     maxPoolSize: 10,
     minPoolSize: 0,
+    ...(!hasExplicitDbInUri ? { dbName: process.env.MONGO_DB_NAME || "hackathonDB" } : {}),
   };
 
   cache.promise = mongoose
